@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fancy Advanced Sorting Visualizer with Confetti Burst</title>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Montserrat', sans-serif;
+      background: linear-gradient(135deg, #2c3e50, #4ca1af);
+      color: #ecf0f1;
+      margin: 0;
+      padding: 20px;
+      text-align: center;
+      overflow-x: hidden;
+      transition: background 0.5s, color 0.5s;
+    }
+    body.light {
+      background: #ecf0f1;
+      color: #2c3e50;
+    }
+    h1 {
+      margin-bottom: 20px;
+      font-size: 2.5em;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+      animation: fadeIn 2s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Controls */
+    #controls, #customControls, #extraControls {
+      margin-bottom: 20px;
+      padding: 10px;
+      background: rgba(0,0,0,0.2);
+      border-radius: 8px;
+      display: inline-block;
+    }
+    #controls label, #customControls label, #extraControls label {
+      font-size: 1.1em;
+      margin: 0 10px;
+    }
+    #controls select, #controls input,
+    #customControls input, #customControls button,
+    #extraControls button {
+      font-size: 1em;
+      padding: 5px 10px;
+      margin: 0 5px;
+      border-radius: 4px;
+      border: none;
+    }
+    #customControls button, #extraControls button {
+      background: #e67e22;
+      color: #fff;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    #customControls button:hover, #extraControls button:hover {
+      background: #d35400;
+    }
+    /* Array Container */
+    #arrayContainer {
+      margin: 20px auto;
+      width: 90%;
+      max-width: 1000px;
+      height: 300px;
+      background: #34495e;
+      border: 2px solid #2c3e50;
+      border-radius: 8px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .bar {
+      margin: 0 2px;
+      background-color: #3498db; /* default unsorted */
+      transition: height 0.5s ease, background-color 0.5s ease;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      color: #ecf0f1;
+      font-weight: bold;
+      border-radius: 4px 4px 0 0;
+    }
+    .bar.active {
+      background-color: #e74c3c; /* active/comparing */
+    }
+    .bar.sorted {
+      background-color: #2ecc71; /* sorted */
+    }
+    .bar.merging {
+      background-color: #9b59b6; /* merging subarray */
+    }
+    .bar.pivot {
+      background-color: #f1c40f; /* pivot */
+    }
+    /* Complexity Card */
+    #complexityCard {
+      margin: 20px auto;
+      padding: 15px;
+      width: 90%;
+      max-width: 500px;
+      background: linear-gradient(135deg, #f6d365, #fda085);
+      border-radius: 8px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+      color: #2c3e50;
+    }
+    #complexityCard h3 {
+      margin: 0;
+    }
+    /* Statistics Panel */
+    #stats {
+      margin: 20px auto;
+      padding: 10px;
+      width: 90%;
+      max-width: 500px;
+      background: rgba(0,0,0,0.3);
+      border-radius: 8px;
+      font-size: 1.1em;
+      display: flex;
+      justify-content: space-around;
+    }
+    /* Buttons */
+    button {
+      font-size: 1em;
+      padding: 10px 20px;
+      margin: 10px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      background: #e67e22;
+      color: #fff;
+      transition: background 0.3s, transform 0.2s;
+    }
+    button:hover {
+      background: #d35400;
+      transform: scale(1.05);
+    }
+    /* Theme Toggle Button */
+    #themeToggleBtn {
+      background: #27ae60;
+    }
+    /* Confetti */
+    .confetti {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      background: red;
+      opacity: 0.8;
+      animation: confettiFall 3s linear forwards;
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(500px) rotate(360deg); opacity: 0; }
+    }
+    /* Modal Overlay */
+    #modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.5s ease;
+      z-index: 1000;
+    }
+    #modal.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+    #modalContent {
+      background: #fff;
+      color: #2c3e50;
+      padding: 30px;
+      border-radius: 8px;
+      text-align: center;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+    }
+    #modalContent h2 {
+      margin-top: 0;
+    }
+    #modalContent button {
+      background: #27ae60;
+    }
+  </style>
+</head>
+<!-- -------------------------------------------------------------------------------- -->
+<body>
+  <!-- Statistics Panel -->
+  <div id="stats">
+    <div>Comparisons: <span id="comparisonsCount">0</span></div>
+    <div>Swaps: <span id="swapsCount">0</span></div>
+  </div>
+  <!-- Extra Controls: Theme Toggle -->
+  <div id="extraControls">
+    <button id="themeToggleBtn">Toggle Theme</button>
+  </div>
+  <h1>Fancy Advanced Sorting Visualizer</h1>
+  <!-- Controls -->
+  <div id="controls">
+    <label for="algorithmSelect">Algorithm:</label>
+    <select id="algorithmSelect">
+      <option value="bubble">Bubble Sort</option>
+      <option value="selection">Selection Sort</option>
+      <option value="insertion">Insertion Sort</option>
+      <option value="merge">Merge Sort</option>
+      <option value="quick">Quick Sort</option>
+    </select>
+    <label for="speedSlider">Speed:</label>
+    <input type="range" id="speedSlider" min="100" max="2000" step="100" value="2000">
+    <span id="speedDisplay"></span>
+  </div>
+  <!-- Complexity Card -->
+  <div id="complexityCard">
+    <h3>Algorithm Complexity</h3>
+    <p id="complexityText"></p>
+  </div>
+  <!-- Custom Array Input -->
+  <div id="customControls">
+    <label for="customInput">Custom Array (comma separated):</label>
+    <input type="text" id="customInput" placeholder="e.g., 50, 20, 30, 90">
+    <button id="setCustomBtn">Set Custom Array</button>
+  </div>
+  <!-- Array Container -->
+  <div id="arrayContainer"></div>
+  <!-- Sorting Buttons -->
+  <div>
+    <button id="startBtn">Start Sort</button>
+    <button id="stopBtn">Stop Sort</button>
+    <button id="resetBtn">Reset Array</button>
+  </div>
+
+  <!-- Modal for Celebration -->
+  <div id="modal">
+    <div id="modalContent">
+      <h2>Congratulations!</h2>
+      <p>Sorting complete! Your visualizer looks amazing!</p>
+      <button id="closeModalBtn">Close</button>
+    </div>
+  </div>
+
+  <script>
+    // DOM Elements
+    const arrayContainer = document.getElementById('arrayContainer');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const algoSelect = document.getElementById('algorithmSelect');
+    const speedSlider = document.getElementById('speedSlider');
+    const speedDisplay = document.getElementById('speedDisplay');
+    const complexityText = document.getElementById('complexityText');
+    const customInput = document.getElementById('customInput');
+    const setCustomBtn = document.getElementById('setCustomBtn');
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    const comparisonsSpan = document.getElementById('comparisonsCount');
+    const swapsSpan = document.getElementById('swapsCount');
+    const modal = document.getElementById('modal');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+
+    // Global Variables
+    let array = [];
+    let sorting = false;
+    let resetRequested = false;
+    let stopRequested = false;
+    let comparisonsCount = 0;
+    let swapsCount = 0;
+
+    // Slider inversion: higher slider value => lower delay
+    const sliderMin = 100, sliderMax = 2000;
+    speedSlider.min = sliderMin;
+    speedSlider.max = sliderMax;
+    speedSlider.value = 2000;
+    let delay = sliderMax + sliderMin - parseInt(speedSlider.value);
+    speedDisplay.textContent = delay + " ms";
+    speedSlider.addEventListener('input', () => {
+      delay = sliderMax + sliderMin - parseInt(speedSlider.value);
+      speedDisplay.textContent = delay + " ms";
+    });
+
+    // Update Complexity Card
+    function updateComplexity() {
+      const algo = algoSelect.value;
+      let infoText = "";
+      if (algo === "bubble") {
+        infoText = "Bubble Sort<br>Average & Worst: O(n²)<br>Best: O(n) if already sorted.";
+      } else if (algo === "selection") {
+        infoText = "Selection Sort<br>O(n²) in all cases.";
+      } else if (algo === "insertion") {
+        infoText = "Insertion Sort<br>Average & Worst: O(n²)<br>Best: O(n) if nearly sorted.";
+      } else if (algo === "merge") {
+        infoText = "Merge Sort<br>O(n log n) in all cases.<br>Divides array into halves, then merges.";
+      } else if (algo === "quick") {
+        infoText = "Quick Sort<br>Average: O(n log n)<br>Worst: O(n²) if pivot is bad.<br>Selects a pivot and partitions.";
+      }
+      complexityText.innerHTML = infoText;
+    }
+    algoSelect.addEventListener('change', updateComplexity);
+    updateComplexity();
+
+
+
+    //<!-- --------------------------------------------------------------- -->
+    // Render Array as Bars
+    function renderArray() {
+      arrayContainer.innerHTML = '';
+      const numBars = array.length;
+      for (let i = 0; i < numBars; i++) {
+        const bar = document.createElement('div');
+        bar.classList.add('bar');
+        bar.style.height = array[i] + 'px';
+        bar.style.width = `calc(${100 / numBars}% - 4px)`;
+        bar.textContent = array[i];
+        arrayContainer.appendChild(bar);
+      }
+    }
+
+    // Generate Random Array
+    function generateRandomArray() {
+      array = [];
+      resetRequested = false;
+      stopRequested = false;
+      comparisonsCount = 0;
+      swapsCount = 0;
+      updateStats();
+      const size = 20;
+      for (let i = 0; i < size; i++) {
+        const value = Math.floor(Math.random() * 250) + 25;
+        array.push(value);
+      }
+      renderArray();
+    }
+
+    // Set Custom Array from User Input
+    function setCustomArray() {
+      const input = customInput.value.trim();
+      if (!input) return;
+      const inputArray = input.split(',').map(item => parseInt(item.trim())).filter(num => !isNaN(num));
+      if (inputArray.length > 0) {
+        array = inputArray;
+        resetRequested = false;
+        stopRequested = false;
+        comparisonsCount = 0;
+        swapsCount = 0;
+        updateStats();
+        renderArray();
+      }
+    }
+    setCustomBtn.addEventListener('click', setCustomArray);
+
+    // Utility Sleep Function
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    // Clear Highlights from all Bars
+    function clearHighlights() {
+      const bars = document.getElementsByClassName('bar');
+      for (let bar of bars) {
+        bar.classList.remove('active', 'merging', 'pivot');
+      }
+    }
+
+    // Update a Single Bar's DOM Element
+    function updateBar(index) {
+      const bars = document.getElementsByClassName('bar');
+      bars[index].style.height = array[index] + 'px';
+      bars[index].textContent = array[index];
+    }
+
+    // Update Statistics Panel
+    function updateStats() {
+      comparisonsSpan.textContent = comparisonsCount;
+      swapsSpan.textContent = swapsCount;
+    }
+
+  
+//<!-- --------------------------------- -->
+    // Sorting Algorithms with Statistics
+    async function bubbleSort() {
+      const bars = document.getElementsByClassName('bar');
+      for (let i = 0; i < array.length; i++) {
+        for (let j = 0; j < array.length - i - 1; j++) {
+          if (resetRequested || stopRequested) return;
+          bars[j].classList.add('active');
+          bars[j+1].classList.add('active');
+          await sleep(delay);
+          comparisonsCount++;
+          updateStats();
+          if (array[j] > array[j+1]) {
+            swapsCount++;
+            [array[j], array[j+1]] = [array[j+1], array[j]];
+            updateBar(j);
+            updateBar(j+1);
+            updateStats();
+          }
+          bars[j].classList.remove('active');
+          bars[j+1].classList.remove('active');
+        }
+        bars[array.length - i - 1].classList.add('sorted');
+      }
+    }
+
+    async function selectionSort() {
+      const bars = document.getElementsByClassName('bar');
+      for (let i = 0; i < array.length; i++) {
+        let minIndex = i;
+        bars[minIndex].classList.add('active');
+        for (let j = i+1; j < array.length; j++) {
+          if (resetRequested || stopRequested) return;
+          bars[j].classList.add('active');
+          await sleep(delay);
+          comparisonsCount++;
+          updateStats();
+          if (array[j] < array[minIndex]) {
+            bars[minIndex].classList.remove('active');
+            minIndex = j;
+            bars[minIndex].classList.add('active');
+          }
+          bars[j].classList.remove('active');
+        }
+        if (minIndex !== i) {
+          swapsCount++;
+          [array[i], array[minIndex]] = [array[minIndex], array[i]];
+          updateBar(i);
+          updateBar(minIndex);
+          updateStats();
+        }
+        bars[i].classList.remove('active');
+        bars[i].classList.add('sorted');
+      }
+    }
+
+    async function insertionSort() {
+      const bars = document.getElementsByClassName('bar');
+      bars[0].classList.add('sorted');
+      for (let i = 1; i < array.length; i++) {
+        let key = array[i];
+        let j = i - 1;
+        bars[i].classList.add('active');
+        await sleep(delay);
+        while (j >= 0 && array[j] > key) {
+          if (resetRequested || stopRequested) return;
+          comparisonsCount++;
+          swapsCount++;
+          array[j+1] = array[j];
+          updateBar(j+1);
+          j--;
+          updateStats();
+          await sleep(delay);
+        }
+        array[j+1] = key;
+        updateBar(j+1);
+        for (let k = 0; k <= i; k++) {
+          bars[k].classList.add('sorted');
+        }
+        bars[i].classList.remove('active');
+      }
+    }
+
+    async function mergeSort(l, r) {
+      if (l >= r) return;
+      let m = Math.floor((l + r) / 2);
+      await mergeSort(l, m);
+      await mergeSort(m+1, r);
+      await merge(l, m, r);
+    }
+    async function merge(l, m, r) {
+      const bars = document.getElementsByClassName('bar');
+      for (let k = l; k <= r; k++) {
+        bars[k].classList.add('merging');
+      }
+      let left = array.slice(l, m+1);
+      let right = array.slice(m+1, r+1);
+      let i = 0, j = 0, k = l;
+      while (i < left.length && j < right.length) {
+        if (resetRequested || stopRequested) return;
+        comparisonsCount++;
+        updateStats();
+        if (left[i] <= right[j]) {
+          array[k] = left[i];
+          i++;
+        } else {
+          array[k] = right[j];
+          j++;
+        }
+        updateBar(k);
+        bars[k].classList.add('active');
+        await sleep(delay);
+        bars[k].classList.remove('active');
+        k++;
+      }
+      while (i < left.length) {
+        if (resetRequested || stopRequested) return;
+        swapsCount++; // Assignment counted as a swap
+        array[k] = left[i];
+        updateBar(k);
+        bars[k].classList.add('active');
+        await sleep(delay);
+        bars[k].classList.remove('active');
+        i++;
+        k++;
+        updateStats();
+      }
+      while (j < right.length) {
+        if (resetRequested || stopRequested) return;
+        swapsCount++;
+        array[k] = right[j];
+        updateBar(k);
+        bars[k].classList.add('active');
+        await sleep(delay);
+        bars[k].classList.remove('active');
+        j++;
+        k++;
+        updateStats();
+      }
+      for (let k = l; k <= r; k++) {
+        bars[k].classList.remove('merging');
+      }
+    }
+
+    async function quickSort(l, r) {
+      if (l < r) {
+        let p = await partition(l, r);
+        await quickSort(l, p - 1);
+        await quickSort(p + 1, r);
+      }
+    }
+    async function partition(l, r) {
+      const bars = document.getElementsByClassName('bar');
+      let pivot = array[r];
+      bars[r].classList.add('pivot');
+      await sleep(delay);
+      let i = l - 1;
+      for (let j = l; j < r; j++) {
+        if (resetRequested || stopRequested) return;
+        bars[j].classList.add('active');
+        await sleep(delay);
+        comparisonsCount++;
+        updateStats();
+        if (array[j] < pivot) {
+          i++;
+          swapsCount++;
+          [array[i], array[j]] = [array[j], array[i]];
+          updateBar(i);
+          updateBar(j);
+          updateStats();
+        }
+        bars[j].classList.remove('active');
+      }
+      swapsCount++;
+      [array[i+1], array[r]] = [array[r], array[i+1]];
+      updateBar(i+1);
+      updateBar(r);
+      bars[r].classList.remove('pivot');
+      updateStats();
+      return i+1;
+    }
+
+    async function startSort() {
+      sorting = true;
+      stopRequested = false;
+      resetRequested = false;
+      comparisonsCount = 0;
+      swapsCount = 0;
+      updateStats();
+      console.log("Starting sort: " + algoSelect.value);
+      if (algoSelect.value === "bubble") {
+        await bubbleSort();
+      } else if (algoSelect.value === "selection") {
+        await selectionSort();
+      } else if (algoSelect.value === "insertion") {
+        await insertionSort();
+      } else if (algoSelect.value === "merge") {
+        await mergeSort(0, array.length - 1);
+        const bars = document.getElementsByClassName('bar');
+        for (let i = 0; i < bars.length; i++) {
+          bars[i].classList.add('sorted');
+        }
+      } else if (algoSelect.value === "quick") {
+        await quickSort(0, array.length - 1);
+        const bars = document.getElementsByClassName('bar');
+        for (let i = 0; i < bars.length; i++) {
+          bars[i].classList.add('sorted');
+        }
+      }
+      sorting = false;
+      clearHighlights();
+      console.log("Sort complete.");
+      if (!stopRequested && !resetRequested) {
+        celebrate();
+      }
+    }
+
+    // Confetti Burst Celebration Function
+    function celebrate() {
+      // Create 100 confetti particles
+      for (let i = 0; i < 100; i++) {
+        const confetti = document.createElement('div');
+        confetti.classList.add('confetti');
+        confetti.style.backgroundColor = `hsl(${Math.random() * 360}, 70%, 60%)`;
+        confetti.style.left = Math.random() * 100 + '%';
+        confetti.style.top = '-10px';
+        confetti.style.transform = `rotate(${Math.random() * 360}deg)`;
+        arrayContainer.appendChild(confetti);
+        // Remove confetti after animation completes
+        setTimeout(() => {
+          confetti.remove();
+        }, 3000);
+      }
+      // Optionally, you can display a modal overlay here if desired.
+      modal.classList.add('active');
+    }
+
+    // Modal Close
+    closeModalBtn.addEventListener('click', () => {
+      modal.classList.remove('active');
+    });
+
+    // Theme Toggle
+    themeToggleBtn.addEventListener('click', () => {
+      document.body.classList.toggle('light');
+    });
+
+    startBtn.addEventListener('click', () => {
+      if (!sorting) startSort();
+    });
+    stopBtn.addEventListener('click', () => {
+      if (sorting) {
+        stopRequested = true;
+        sorting = false;
+        clearHighlights();
+      }
+    });
+    resetBtn.addEventListener('click', () => {
+      if (sorting) {
+        resetRequested = true;
+        sorting = false;
+        clearHighlights();
+      }
+      if (customInput.value.trim() === "") {
+        generateRandomArray();
+      } else {
+        setCustomArray();
+      }
+    });
+
+    // Initialize on Page Load
+    generateRandomArray();
+  </script>
+</body>
+</html>
